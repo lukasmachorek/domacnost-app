@@ -1,6 +1,14 @@
 // Spojení s Asistentem Domácnosti na Raspberry Pi (přes Tailscale Funnel).
 // Aplikace volá stejné nástroje jako Claude – MCP endpoint, JSON-RPC „tools/call“.
-import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import * as SecureStoreNative from 'expo-secure-store';
+
+// Na webu (náhled při vývoji) SecureStore není – stačí localStorage.
+const SecureStore = Platform.OS === 'web' ? {
+    getItemAsync: async k => globalThis.localStorage?.getItem(k) ?? null,
+    setItemAsync: async (k, v) => globalThis.localStorage?.setItem(k, v),
+    deleteItemAsync: async k => globalThis.localStorage?.removeItem(k),
+} : SecureStoreNative;
 
 const KEY = 'asistent-url';
 let baseUrl = null; // https://…/<tajny-klic>   (bez /mcp)
@@ -56,3 +64,14 @@ export const pendingReminders = () => request('/pripominky', { method: 'GET' });
 export const markDelivered = ids => request('/pripominky/predano', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
 });
+
+/** Adresa webové Filmovny (jen pro tlačítko „Otevřít Filmovnu“). */
+const FILMOVNA_KEY = 'filmovna-url';
+export const loadFilmovnaUrl = () => SecureStore.getItemAsync(FILMOVNA_KEY);
+export async function saveFilmovnaUrl(text) {
+    const v = String(text || '').trim();
+    if (!v) { await SecureStore.deleteItemAsync(FILMOVNA_KEY); return null; }
+    const url = /^https?:\/\//i.test(v) ? v : `http://${v}`;
+    await SecureStore.setItemAsync(FILMOVNA_KEY, url);
+    return url;
+}

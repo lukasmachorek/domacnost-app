@@ -5,24 +5,23 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import * as ExpoLinking from 'expo-linking';
 import * as Haptics from 'expo-haptics';
-import { forgetAddress, loadAddress, parseAddress, saveAddress, tool } from './src/api';
+import { forgetAddress, loadAddress, loadFilmovnaUrl, parseAddress, saveAddress, saveFilmovnaUrl, tool } from './src/api';
 import { syncReminders } from './src/reminders';
 import { useTheme } from './src/theme';
-import { Body, Button, Input, Label, Screen, Tile } from './src/ui';
+import { Body, Button, Icon, Input, Row, Screen, Section, SettingsContext } from './src/ui';
 import Penize from './src/screens/Penize';
 import Nakup from './src/screens/Nakup';
 import Pripominky from './src/screens/Pripominky';
-import Filmy from './src/screens/Filmy';
+import Filmovna from './src/screens/Filmovna';
 
-// Odkaz, který otevře Claude (aplikaci, pokud je nainstalovaná). Dá se změnit v Nastavení.
-const CLAUDE_URL = 'https://claude.ai/new';
+// Projekt „Domácnost“ v Claude – tlačítko s mikrofonem ho otevře (v aplikaci Claude, jinak v Safari).
+const CLAUDE_URL = 'https://claude.ai/project/01a232e8-ed2a-7494-9ea6-c4a67ce9dbbb';
 
 const TABS = [
-    { key: 'penize', title: 'Peníze', icon: '₭', C: Penize },
-    { key: 'nakup', title: 'Nákup', icon: '☑', C: Nakup },
-    { key: 'mic', title: 'Asistent', icon: '🎙' },
-    { key: 'pripominky', title: 'Připomínky', icon: '⏰', C: Pripominky },
-    { key: 'filmy', title: 'Filmy', icon: '▶', C: Filmy },
+    { key: 'penize', title: 'Peníze', icon: 'wallet', C: Penize },
+    { key: 'nakup', title: 'Nákup', icon: 'cart', C: Nakup },
+    { key: 'pripominky', title: 'Připomínky', icon: 'alarm', C: Pripominky },
+    { key: 'filmovna', title: 'Filmovna', icon: 'film', C: Filmovna },
 ];
 
 export default function App() {
@@ -80,34 +79,44 @@ function Main() {
         return () => sub.remove();
     }, [address, toast]);
 
-    if (address === undefined) return <View style={{ flex: 1, backgroundColor: t.grout }} />;
+    const openClaude = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        Linking.openURL(CLAUDE_URL).catch(() => toast('Claude se nepodařilo otevřít.'));
+    };
+
+    if (address === undefined) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
     if (!address) return <Setup onDone={setAddress} />;
 
     const Active = TABS.find(x => x.key === tab)?.C;
     return (
-        <View style={{ flex: 1, backgroundColor: t.grout }}>
-            <StatusBar style="auto" />
-            <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-                {settings ? <Settings onClose={() => setSettings(false)} onForget={() => { setSettings(false); setAddress(null); }} /> : <Active key={`${tab}-${rev}`} toast={toast} />}
+        <SettingsContext.Provider value={settings ? null : () => setSettings(true)}>
+            <View style={{ flex: 1, backgroundColor: t.bg }}>
+                <StatusBar style="auto" />
+                <SafeAreaView edges={['top']} style={{ flex: 1 }}>
+                    {settings ? <Settings onClose={() => setSettings(false)} onForget={() => { setSettings(false); setAddress(null); }} toast={toast} /> : <Active key={`${tab}-${rev}`} toast={toast} />}
+                </SafeAreaView>
+
+                {toastState && (
+                    <Animated.View style={[st.toast, { backgroundColor: t.ink, opacity: fade, bottom: 168 }]} accessibilityLiveRegion="polite">
+                        <Text style={{ color: t.bg, flex: 1, fontSize: 15, lineHeight: 20 }}>{toastState.text}</Text>
+                        {toastState.undoable && (
+                            <Pressable onPress={undo} hitSlop={12} accessibilityRole="button">
+                                <Text style={{ color: t.bg, fontWeight: '700', fontSize: 15 }}>Vrátit</Text>
+                            </Pressable>
+                        )}
+                    </Animated.View>
+                )}
+
                 {!settings && (
-                    <Pressable onPress={() => setSettings(true)} hitSlop={12} style={st.gear} accessibilityLabel="Nastavení">
-                        <Text style={{ fontSize: 22, color: t.railSoft }}>⚙︎</Text>
+                    <Pressable onPress={openClaude} accessibilityRole="button" accessibilityLabel="Mluvit s asistentem" accessibilityHint="Otevře projekt Domácnost v Claude"
+                        style={({ pressed }) => [st.mic, { backgroundColor: t.tint, bottom: 96, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                        <Icon name="mic" size={28} color={t.onTint} />
                     </Pressable>
                 )}
-            </SafeAreaView>
 
-            {toastState && (
-                <Animated.View style={[st.toast, { backgroundColor: t.primary, opacity: fade, bottom: 100 }]}>
-                    <Text style={{ color: t.onPrimary, flex: 1, fontSize: 15 }}>{toastState.text}</Text>
-                    {toastState.undoable && <Pressable onPress={undo} hitSlop={10}><Text style={{ color: t.onPrimary, fontWeight: '800', fontSize: 15 }}>Vrátit</Text></Pressable>}
-                </Animated.View>
-            )}
-
-            <TabBar tab={settings ? null : tab} onTab={k => {
-                if (k === 'mic') return Linking.openURL(CLAUDE_URL).catch(() => toast('Claude se nepodařilo otevřít.'));
-                setSettings(false); setTab(k);
-            }} />
-        </View>
+                <TabBar tab={settings ? null : tab} onTab={k => { setSettings(false); setTab(k); }} />
+            </View>
+        </SettingsContext.Provider>
     );
 }
 
@@ -115,17 +124,17 @@ function TabBar({ tab, onTab }) {
     const t = useTheme();
     const insets = useSafeAreaInsets();
     return (
-        <View style={[st.bar, { backgroundColor: t.rail, paddingBottom: Math.max(insets.bottom, 10) }]}>
-            {TABS.map(x => x.key === 'mic' ? (
-                <Pressable key={x.key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onTab(x.key); }} accessibilityLabel="Mluvit s asistentem (otevře Claude)" style={[st.mic, { backgroundColor: t.accent }]}>
-                    <Text style={{ fontSize: 26 }}>🎙</Text>
-                </Pressable>
-            ) : (
-                <Pressable key={x.key} onPress={() => { Haptics.selectionAsync(); onTab(x.key); }} style={st.tabBtn} accessibilityRole="tab" accessibilityState={{ selected: tab === x.key }}>
-                    <Text style={{ fontSize: 20, color: tab === x.key ? t.railInk : t.railSoft }}>{x.icon}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: tab === x.key ? t.railInk : t.railSoft, marginTop: 2 }}>{x.title}</Text>
-                </Pressable>
-            ))}
+        <View accessibilityRole="tablist" style={[st.bar, { backgroundColor: t.bar, borderTopColor: t.barBorder, paddingBottom: Math.max(insets.bottom, 8) }]}>
+            {TABS.map(x => {
+                const on = tab === x.key;
+                return (
+                    <Pressable key={x.key} onPress={() => { Haptics.selectionAsync(); onTab(x.key); }} style={st.tabBtn}
+                        accessibilityRole="tab" accessibilityLabel={x.title} accessibilityState={{ selected: on }}>
+                        <Icon name={on ? x.icon : `${x.icon}-outline`} size={25} color={on ? t.tint : t.inactive} />
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: on ? t.tint : t.inactive, marginTop: 2 }}>{x.title}</Text>
+                    </Pressable>
+                );
+            })}
         </View>
     );
 }
@@ -144,47 +153,49 @@ function Setup({ onDone }) {
         setBusy(false);
     };
     return (
-        <SafeAreaView style={{ flex: 1, backgroundColor: t.grout }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
             <StatusBar style="auto" />
             <Screen title="Domácnost">
-                <Tile>
-                    <Label>Spojení s asistentem</Label>
-                    <Body>Vlož adresu Asistenta Domácnosti – stejnou, jakou má konektor v Claude. Uloží se bezpečně jen v tomhle telefonu.</Body>
+                <Section title="Spojení s asistentem" footer="Uloží se bezpečně jen v tomhle telefonu." padded>
+                    <Body>Vlož adresu Asistenta Domácnosti – stejnou, jakou má konektor v Claude.</Body>
                     <Input style={{ marginTop: 12 }} placeholder="https://rpi-1…ts.net/…/mcp" value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
                     <Button title="Spojit" onPress={connect} disabled={!text.trim()} busy={busy} style={{ marginTop: 12 }} />
-                </Tile>
+                </Section>
             </Screen>
         </SafeAreaView>
     );
 }
 
-function Settings({ onClose, onForget }) {
+function Settings({ onClose, onForget, toast }) {
+    const t = useTheme();
+    const [film, setFilm] = useState('');
+    useEffect(() => { loadFilmovnaUrl().then(u => setFilm(u || '')); }, []);
+    const saveFilm = async () => { const u = await saveFilmovnaUrl(film); setFilm(u || ''); toast(u ? 'Adresa Filmovny uložena.' : 'Adresa Filmovny smazána.'); };
     return (
-        <Screen title="Nastavení" right={<Button title="Hotovo" small kind="secondary" onPress={onClose} />}>
-            <Tile>
-                <Label>Hlas</Label>
-                <Body>Tlačítko 🎙 otevře Claude. Mluv s ním v projektu „Domácnost“ – umí všechno, co tahle aplikace, a víc.</Body>
-            </Tile>
-            <Tile>
-                <Label>Mimo domov</Label>
-                <Body>Aplikace funguje kdekoli s internetem, Tailscale k ní není potřeba. Na filmy z Jellyfinu mimo domov si v aplikaci Tailscale zapni „VPN na vyžádání“.</Body>
-            </Tile>
-            <Tile>
-                <Label>Spojení</Label>
-                <Body soft>Aplikace je spojená s Asistentem Domácnosti.</Body>
-                <Button title="Odpojit" kind="danger" style={{ marginTop: 12 }} onPress={() => Alert.alert('Odpojit aplikaci?', 'Pak bude potřeba znovu vložit adresu asistenta.', [
+        <Screen title="Nastavení" right={<Button title="Hotovo" small kind="plain" onPress={onClose} />}>
+            <Section title="Asistent" footer="Tlačítko s mikrofonem otevře projekt „Domácnost“ v Claude. Umí všechno, co tahle aplikace, a víc.">
+                <Row left={<Icon name="mic" color={t.tint} />} title="Mluvit s asistentem" subtitle="claude.ai › projekt Domácnost" onPress={() => Linking.openURL(CLAUDE_URL)} right={<Icon name="chevron-forward" size={18} color={t.soft} />} />
+            </Section>
+            <Section title="Filmovna" footer="Např. http://10.0.1.96:8787. Funguje doma na Wi-Fi nebo se zapnutým Tailscale." padded>
+                <Input placeholder="Adresa webové Filmovny" value={film} onChangeText={setFilm} autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={saveFilm} />
+                <Button title="Uložit" kind="secondary" onPress={saveFilm} style={{ marginTop: 10 }} />
+            </Section>
+            <Section title="Mimo domov" padded>
+                <Body soft>Aplikace funguje kdekoli s internetem, Tailscale k ní není potřeba. Na Filmovnu a Jellyfin mimo domov si v aplikaci Tailscale zapni „VPN na vyžádání“.</Body>
+            </Section>
+            <Section title="Spojení" footer="Aplikace je spojená s Asistentem Domácnosti.">
+                <Row title="Odpojit aplikaci" titleStyle={{ color: t.danger }} onPress={() => Alert.alert('Odpojit aplikaci?', 'Pak bude potřeba znovu vložit adresu asistenta.', [
                     { text: 'Zrušit', style: 'cancel' },
                     { text: 'Odpojit', style: 'destructive', onPress: async () => { await forgetAddress(); onForget(); } },
                 ])} />
-            </Tile>
+            </Section>
         </Screen>
     );
 }
 
 const st = StyleSheet.create({
-    bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingTop: 8, paddingHorizontal: 6 },
-    tabBtn: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-    mic: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginTop: -26, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
-    toast: { position: 'absolute', left: 12, right: 12, borderRadius: 6, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-    gear: { position: 'absolute', top: 30, right: 24 },
+    bar: { flexDirection: 'row', alignItems: 'flex-start', paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth },
+    tabBtn: { flex: 1, alignItems: 'center', minHeight: 48, justifyContent: 'center' },
+    mic: { position: 'absolute', right: 20, width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+    toast: { position: 'absolute', left: 16, right: 16, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

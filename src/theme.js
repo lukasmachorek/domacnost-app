@@ -1,15 +1,18 @@
-// Barvy podle webové Domácnosti (global.css): „dlaždice na spárách“, světlý i tmavý režim.
+// Barvy ve stylu iOS (seskupené seznamy) s teplou „kachlíkovou“ tint barvou z webové Domácnosti.
+// Kontrast (WCAG): tint 5,2:1 na bílé, soft 5,2:1 na bílé; v tmavém režimu tint 8,4:1, soft 7,7:1 na kartě.
 import { useColorScheme } from 'react-native';
 
 const light = {
-    grout: '#d9d4c7', tile: '#f6f3ec', sunk: '#ece7dc', ink: '#1f2a30', soft: '#4f5a5f', line: '#e1dbcd',
-    rail: '#1f2a30', railInk: '#f6f3ec', railSoft: '#b9c0bd',
-    primary: '#1f2a30', onPrimary: '#f6f3ec', danger: '#b42318', positive: '#1d6b45', accent: '#c96a2b', bar: '#1f2a30',
+    bg: '#F2F2F7', card: '#FFFFFF', fill: '#EEEEF0', ink: '#000000', soft: '#6C6C70', sep: '#D8D8DC',
+    tint: '#A94C16', onTint: '#FFFFFF', tintSoft: '#F6E7DC',
+    danger: '#D70015', positive: '#1F7A36', bar: '#F9F9F9', barBorder: '#D1D1D6', inactive: '#8A8A8E',
+    neutral: '#8E8E93',
 };
 const dark = {
-    grout: '#0d1113', tile: '#1a2226', sunk: '#232d32', ink: '#eef0ea', soft: '#a9b3b3', line: '#2c373c',
-    rail: '#27343a', railInk: '#eef0ea', railSoft: '#9aa6a6',
-    primary: '#eef0ea', onPrimary: '#1a2226', danger: '#ff8a7a', positive: '#6fd19c', accent: '#f0a36b', bar: '#a9b3b3',
+    bg: '#000000', card: '#1C1C1E', fill: '#2C2C2E', ink: '#FFFFFF', soft: '#AEAEB2', sep: '#38383A',
+    tint: '#FF9F5A', onTint: '#1C1C1E', tintSoft: '#3A2A1F',
+    danger: '#FF6961', positive: '#30D158', bar: '#121212', barBorder: '#2C2C2E', inactive: '#8E8E93',
+    neutral: '#8E8E93',
 };
 
 export function useTheme() {

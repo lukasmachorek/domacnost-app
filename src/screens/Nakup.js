@@ -1,9 +1,9 @@
 // Nákupní seznam: přidat, odškrtnout, smazat, vymazat.
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { tool } from '../api';
 import { useTheme } from '../theme';
-import { Body, Button, ErrorBox, Input, Label, Loading, Screen, Tile, useLoad } from '../ui';
+import { Button, Empty, ErrorBox, Icon, Input, Loading, Row, Screen, Section, useLoad } from '../ui';
 
 export default function Nakup({ toast }) {
     const t = useTheme();
@@ -38,30 +38,26 @@ export default function Nakup({ toast }) {
     const items = list.data?.koupit || [];
     return (
         <Screen title="Nákup" onRefresh={list.reload} refreshing={list.loading && !!list.data}>
-            <Tile>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                    <Input style={{ flex: 1 }} placeholder="Mléko, rohlíky…" value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit" />
-                    <Button title="Přidat" onPress={add} disabled={!text.trim()} busy={busy && !!text} />
-                </View>
-            </Tile>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Input style={{ flex: 1 }} placeholder="Mléko, rohlíky…" value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit" accessibilityLabel="Co přidat na nákup" />
+                <Button title="Přidat" icon="add" onPress={add} disabled={!text.trim()} busy={busy && !!text} style={{ minHeight: 44 }} />
+            </View>
             <ErrorBox error={list.error} onRetry={list.reload} />
             {!list.data && !list.error && <Loading />}
             {list.data && (
-                <Tile>
-                    <Label>Koupit ({items.length})</Label>
-                    {items.length === 0 && <Body soft>Nic nechybí.</Body>}
+                <Section title={`Koupit${items.length ? ` (${items.length})` : ''}`} footer={items.length ? 'Klepnutím odškrtneš, podržením smažeš.' : undefined}>
+                    {items.length === 0 && <Empty icon="cart-outline" text="Nic nechybí." />}
                     {items.map((item, n) => {
                         const isDone = done.includes(item);
                         return (
-                            <Pressable key={`${item}-${n}`} onPress={() => !isDone && check(item)} onLongPress={() => remove(item)}
-                                style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderColor: t.line }}>
-                                <View style={{ width: 24, height: 24, borderRadius: 4, borderWidth: 2, borderColor: t.ink, backgroundColor: isDone ? t.ink : 'transparent' }} />
-                                <Body style={{ flex: 1, fontSize: 17, textDecorationLine: isDone ? 'line-through' : 'none', opacity: isDone ? 0.5 : 1 }}>{item}</Body>
-                            </Pressable>
+                            <Row key={`${item}-${n}`} divider={n > 0}
+                                left={<Icon name={isDone ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={isDone ? t.tint : t.soft} />}
+                                title={item} titleStyle={{ textDecorationLine: isDone ? 'line-through' : 'none', opacity: isDone ? 0.5 : 1 }}
+                                onPress={() => !isDone && check(item)} onLongPress={() => remove(item)}
+                                accessibilityLabel={item} accessibilityHint="Klepnutím odškrtneš, podržením smažeš" />
                         );
                     })}
-                    {items.length > 0 && <Body soft style={{ fontSize: 13, marginTop: 8 }}>Klepnutím odškrtneš, podržením smažeš.</Body>}
-                </Tile>
+                </Section>
             )}
             {list.data && (items.length > 0 || list.data.uz_koupeno > 0) && (
                 <Button title={list.data.uz_koupeno ? `Vymazat seznam (koupeno ${list.data.uz_koupeno})` : 'Vymazat seznam'} kind="danger" onPress={clear} />

@@ -4,14 +4,12 @@ import { Linking, Platform, View, useColorScheme } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { tool } from '../api';
 import { createAppleReminder, remindersAllowed, syncReminders } from '../reminders';
-import { useTheme } from '../theme';
-import { Body, Button, Chip, ErrorBox, Input, Label, Loading, Screen, Tile, useLoad } from '../ui';
+import { Body, Button, Chip, Empty, ErrorBox, Input, Loading, Row, Screen, Section, useLoad } from '../ui';
 
 const at = (days, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
 const fmt = d => d.toLocaleString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 export default function Pripominky({ toast }) {
-    const t = useTheme();
     const scheme = useColorScheme();
     const [allowed, setAllowed] = useState(null);
     const pending = useLoad(() => tool('cekajici_pripominky'), []);
@@ -55,16 +53,15 @@ export default function Pripominky({ toast }) {
     return (
         <Screen title="Připomínky" onRefresh={async () => { await syncReminders().catch(() => 0); pending.reload(); }} refreshing={pending.loading && !!pending.data}>
             {allowed === false && Platform.OS === 'ios' && (
-                <Tile>
+                <Section padded>
                     <Body style={{ fontWeight: '600' }}>Povol přístup k Připomínkám</Body>
                     <Body soft style={{ marginTop: 4 }}>Aplikace pak připomínky zapíše rovnou do Apple Připomínek a vyzvedne i ty, které vytvořil Claude. Zkratka už nebude potřeba.</Body>
                     <Button title="Povolit" onPress={allow} style={{ marginTop: 12 }} />
-                </Tile>
+                </Section>
             )}
-            <Tile>
-                <Label>Nová připomínka</Label>
+            <Section title="Nová připomínka" padded>
                 <Input placeholder="Zavolat mámě…" value={nazev} onChangeText={setNazev} />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                     <Chip title="Bez času" active={mode === 'none'} onPress={() => pick('none')} />
                     <Chip title={new Date().getHours() >= 19 ? 'Zítra večer' : 'Dnes večer'} active={mode === 'vecer'} onPress={() => pick('vecer')} />
                     <Chip title="Zítra ráno" active={mode === 'rano'} onPress={() => pick('rano')} />
@@ -75,26 +72,19 @@ export default function Pripominky({ toast }) {
                 )}
                 {kdy && mode !== 'vlastni' && <Body soft style={{ marginTop: 8, fontSize: 14 }}>Upozorní {fmt(kdy)}</Body>}
                 <Button title="Přidat připomínku" onPress={save} disabled={!nazev.trim()} busy={busy} style={{ marginTop: 12 }} />
-            </Tile>
+            </Section>
 
             <ErrorBox error={pending.error} onRetry={pending.reload} />
             {!pending.data && !pending.error && <Loading />}
-            {list.length > 0 && (
-                <Tile>
-                    <Label>Čekají na předání do iPhonu</Label>
+            {pending.data && (
+                <Section title="Čekají na předání do iPhonu" footer={list.length && allowed ? 'Stáhni obrazovku dolů a přenesou se.' : undefined}>
+                    {list.length === 0 && <Empty icon="checkmark-circle-outline" text="Všechny připomínky od Clauda už jsou v iPhonu." />}
                     {list.map((r, n) => (
-                        <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: t.line }}>
-                            <View style={{ flex: 1 }}>
-                                <Body>{r.nazev}</Body>
-                                {r.kdy && <Body soft style={{ fontSize: 14 }}>{r.kdy}</Body>}
-                            </View>
-                            <Button title="Zrušit" small kind="secondary" onPress={() => cancel(r.id)} />
-                        </View>
+                        <Row key={r.id} divider={n > 0} title={r.nazev} subtitle={r.kdy || undefined}
+                            right={<Button title="Zrušit" small kind="danger" onPress={() => cancel(r.id)} accessibilityLabel={`Zrušit připomínku ${r.nazev}`} />} />
                     ))}
-                    {allowed && <Body soft style={{ fontSize: 13, marginTop: 6 }}>Stáhni dolů a přenesou se.</Body>}
-                </Tile>
+                </Section>
             )}
-            {pending.data && list.length === 0 && <Tile sunk><Body soft>Všechny připomínky od Clauda už jsou v iPhonu.</Body></Tile>}
         </Screen>
     );
 }
