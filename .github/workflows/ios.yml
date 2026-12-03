@@ -1,10 +1,13 @@
 # Sestaví .ipa pro iPhone BEZ podpisu na Macu v cloudu GitHubu.
 # Podepíše ji až Sideloadly / AltStore na Windows tvým Apple ID (bezplatně, platí 7 dní).
-# Spuštění: GitHub → Actions → „iPhone aplikace“ → Run workflow. Hotový soubor je dole v „Artifacts“.
+# Spuštění: GitHub → Actions → „iPhone aplikace“ → Run workflow. Hotový soubor je v Releases (a dole v „Artifacts“).
 name: iPhone aplikace
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write   # kvůli vydání .ipa do Releases
 
 jobs:
   ipa:
@@ -42,3 +45,12 @@ jobs:
           name: Domacnost-ipa
           path: Domacnost.ipa
           retention-days: 30
+
+      - name: Vydat do Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Domácnost – build ${{ github.run_number }}
+          body: Nepodepsaná .ipa z commitu ${{ github.sha }}. Nainstaluj přes Sideloadly nebo AltStore.
+          files: Domacnost.ipa
+          make_latest: true
