@@ -1,13 +1,18 @@
 {
   "expo": {
-    "name": "aplikace",
-    "slug": "aplikace",
+    "name": "Domácnost",
+    "slug": "domacnost",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "cz.domacnost.app",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "cs",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,6 +24,18 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-calendar",
+        {
+          "remindersPermission": "Domácnost zapisuje připomínky do Apple Připomínek – i ty, které vytvoříš hlasem v Claude."
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "scheme": "domacnost",
+    "backgroundColor": "#d9d4c7"
   }
 }
