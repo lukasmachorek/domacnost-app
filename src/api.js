@@ -75,3 +75,13 @@ export async function saveFilmovnaUrl(text) {
     await SecureStore.setItemAsync(FILMOVNA_KEY, url);
     return url;
 }
+
+// Název zkratky, kterou spustí tlačítko s mikrofonem (prázdné = otevřít nový chat v Claude).
+const SHORTCUT_KEY = 'mic-zkratka';
+export const loadShortcutName = () => SecureStore.getItemAsync(SHORTCUT_KEY);
+export async function saveShortcutName(text) {
+    const v = String(text || '').trim();
+    if (!v) { await SecureStore.deleteItemAsync(SHORTCUT_KEY); return null; }
+    await SecureStore.setItemAsync(SHORTCUT_KEY, v);
+    return v;
+}

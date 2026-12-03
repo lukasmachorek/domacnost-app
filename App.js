@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import * as ExpoLinking from 'expo-linking';
 import * as Haptics from 'expo-haptics';
-import { forgetAddress, loadAddress, loadFilmovnaUrl, parseAddress, saveAddress, saveFilmovnaUrl, tool } from './src/api';
+import { forgetAddress, loadAddress, loadFilmovnaUrl, loadShortcutName, parseAddress, saveAddress, saveFilmovnaUrl, saveShortcutName, tool } from './src/api';
 import { syncReminders } from './src/reminders';
 import { useTheme } from './src/theme';
 import { Body, Button, Icon, Input, Row, Screen, Section, SettingsContext } from './src/ui';
@@ -14,8 +14,15 @@ import Nakup from './src/screens/Nakup';
 import Pripominky from './src/screens/Pripominky';
 import Filmovna from './src/screens/Filmovna';
 
-// Projekt „Domácnost“ v Claude – tlačítko s mikrofonem ho otevře (v aplikaci Claude, jinak v Safari).
-const CLAUDE_URL = 'https://claude.ai/project/01a232e8-ed2a-7494-9ea6-c4a67ce9dbbb';
+// Tlačítko s mikrofonem spustí zkratku z Nastavení (ta otevře aplikaci Claude).
+// Bez zkratky otevře nový chat – odkazy /new iPhone posílá rovnou do aplikace Claude, odkazy na projekt ne.
+const CLAUDE_URL = 'https://claude.ai/new';
+const PROJECT_URL = 'https://claude.ai/project/01a232e8-ed2a-7494-9ea6-c4a67ce9dbbb';
+const shortcutUrl = name => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`;
+async function openAssistant() {
+    const name = await loadShortcutName();
+    return Linking.openURL(name ? shortcutUrl(name) : CLAUDE_URL);
+}
 
 const TABS = [
     { key: 'penize', title: 'Peníze', icon: 'wallet', C: Penize },
@@ -81,7 +88,7 @@ function Main() {
 
     const openClaude = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        Linking.openURL(CLAUDE_URL).catch(() => toast('Claude se nepodařilo otevřít.'));
+        openAssistant().catch(() => toast('Zkratku ani Claude se nepodařilo otevřít.'));
     };
 
     if (address === undefined) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
@@ -108,7 +115,7 @@ function Main() {
                 )}
 
                 {!settings && (
-                    <Pressable onPress={openClaude} accessibilityRole="button" accessibilityLabel="Mluvit s asistentem" accessibilityHint="Otevře projekt Domácnost v Claude"
+                    <Pressable onPress={openClaude} accessibilityRole="button" accessibilityLabel="Mluvit s asistentem" accessibilityHint="Spustí zkratku s Claudem"
                         style={({ pressed }) => [st.mic, { backgroundColor: t.tint, bottom: 96, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
                         <Icon name="mic" size={28} color={t.onTint} />
                     </Pressable>
@@ -169,12 +176,21 @@ function Setup({ onDone }) {
 function Settings({ onClose, onForget, toast }) {
     const t = useTheme();
     const [film, setFilm] = useState('');
-    useEffect(() => { loadFilmovnaUrl().then(u => setFilm(u || '')); }, []);
+    const [zkratka, setZkratka] = useState('');
+    useEffect(() => { loadFilmovnaUrl().then(u => setFilm(u || '')); loadShortcutName().then(n => setZkratka(n || '')); }, []);
+    const saveZkratka = async () => { const n = await saveShortcutName(zkratka); setZkratka(n || ''); toast(n ? `Mikrofon spustí zkratku „${n}“.` : 'Mikrofon otevře nový chat v Claude.'); };
     const saveFilm = async () => { const u = await saveFilmovnaUrl(film); setFilm(u || ''); toast(u ? 'Adresa Filmovny uložena.' : 'Adresa Filmovny smazána.'); };
     return (
         <Screen title="Nastavení" right={<Button title="Hotovo" small kind="plain" onPress={onClose} />}>
-            <Section title="Asistent" footer="Tlačítko s mikrofonem otevře projekt „Domácnost“ v Claude. Umí všechno, co tahle aplikace, a víc.">
-                <Row left={<Icon name="mic" color={t.tint} />} title="Mluvit s asistentem" subtitle="claude.ai › projekt Domácnost" onPress={() => Linking.openURL(CLAUDE_URL)} right={<Icon name="chevron-forward" size={18} color={t.soft} />} />
+            <Section title="Mikrofon" footer="Napiš přesný název zkratky z aplikace Zkratky – mikrofon ji spustí. Když necháš prázdné, otevře se nový chat v aplikaci Claude." padded>
+                <Input placeholder="Název zkratky" value={zkratka} onChangeText={setZkratka} autoCorrect={false} onSubmitEditing={saveZkratka} accessibilityLabel="Název zkratky pro mikrofon" />
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                    <Button title="Uložit" kind="secondary" onPress={saveZkratka} style={{ flex: 1 }} />
+                    <Button title="Vyzkoušet" icon="mic" kind="plain" onPress={() => openAssistant().catch(() => toast('Zkratku se nepodařilo spustit.'))} style={{ flex: 1 }} />
+                </View>
+            </Section>
+            <Section title="Asistent">
+                <Row left={<Icon name="folder-open" color={t.tint} />} title="Projekt Domácnost" subtitle="Otevře se v Safari" onPress={() => Linking.openURL(PROJECT_URL)} right={<Icon name="chevron-forward" size={18} color={t.soft} />} />
             </Section>
             <Section title="Filmovna" footer="Např. http://10.0.1.96:8787. Funguje doma na Wi-Fi nebo se zapnutým Tailscale." padded>
                 <Input placeholder="Adresa webové Filmovny" value={film} onChangeText={setFilm} autoCapitalize="none" autoCorrect={false} keyboardType="url" onSubmitEditing={saveFilm} />
